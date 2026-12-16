@@ -1,64 +1,79 @@
-"""Summarize by seed before comparing matched arms."""
+"""Average within each seed first. Repeated splits are not independent runs."""
 
 import csv
 import numpy as np
-from .experiment import ROOT
+from .experiment import ROOT, ARMS
 
 
-def read(name):
-    with (ROOT / name).open() as f:
+def read():
+    with (ROOT / "metrics.csv").open() as f:
         return list(csv.DictReader(f))
 
 
-def means(rows, arm, metric, start=25, end=150):
-    return np.array(
-        [
-            np.mean(
-                [
-                    float(r[metric])
-                    for r in rows
-                    if r["arm"] == arm
-                    and int(r["seed"]) == s
-                    and start <= int(r["step"]) <= end
-                ]
-            )
-            for s in range(10)
-        ]
-    )
-
-
-def compare(rows, other, reference="aligned"):
-    print(
-        reference,
-        "versus",
-        other,
-        "| metric, end step, means, paired difference, SD, negative count",
-    )
-    for key in [
-        "nll",
-        "accuracy",
-        "technique_mass",
-        "conditional_nll",
-        "train_accuracy",
-        "family_accuracy",
-    ]:
-        if other == "repeat" and key == "family_accuracy":
+def by_seed(rows, arm, metric, early=True, split=None, reverse=None):
+    values = [[] for _ in range(10)]
+    for r in rows:
+        step = int(r["step"])
+        if r["arm"] != arm or not (25 <= step <= 150 if early else step == 400):
             continue
-        for start, end in [(25, 150), (500, 500)]:
-            a, b = [means(rows, k, key, start, end) for k in (reference, other)]
-            d = a - b
-            print(
-                key,
-                end,
-                *(round(x, 5) for x in [a.mean(), b.mean(), d.mean(), d.std(ddof=1)]),
-                "negative",
-                sum(d < 0)
+        if split is not None and int(r["split"]) != split:
+            continue
+        if reverse is not None and int(r["reverse"]) != reverse:
+            continue
+        values[int(r["seed"])].append(float(r[metric]))
+    if any(not v for v in values):
+        raise ValueError("Missing results")
+    return np.array([np.mean(v) for v in values])
+
+
+def main():
+    rows = read()
+    for early in (True, False):
+        print(
+            "Early" if early else "Final",
+            "loss, full accuracy, two-choice, routed, tag accuracy",
+        )
+        for arm in ARMS:
+            keys = ["nll", "accuracy", "two_choice", "routed_accuracy"]
+            if arm != "routing_only":
+                keys.append("tag_accuracy")
+            print(arm, *(round(by_seed(rows, arm, k, early).mean(), 5) for k in keys))
+    print("Step and mean accuracy for", *ARMS)
+    for t in (25, 100, 150, 200, 250, 300, 350, 400):
+        print(
+            t,
+            *(
+                round(
+                    np.mean(
+                        [
+                            float(r["accuracy"])
+                            for r in rows
+                            if r["arm"] == arm and int(r["step"]) == t
+                        ]
+                    ),
+                    5,
+                )
+                for arm in ARMS
             )
-            if key == "nll":
-                print("paired", d.round(4))
+        )
+    for split, reverse in [(None, None), (0, 0), (0, 1), (1, 0), (1, 1)]:
+        a, b = [by_seed(rows, k, "nll", split=split, reverse=reverse) for k in ARMS[:2]]
+        diff = a - b
+        print(
+            "split",
+            split,
+            "reverse",
+            reverse,
+            "mean",
+            diff.mean(),
+            "SD",
+            diff.std(ddof=1),
+            "wins",
+            sum(diff < 0),
+        )
+        if split is None:
+            print("per seed", diff.round(4))
 
 
 if __name__ == "__main__":
-    compare(read("metrics.csv"), "unrelated")
-    compare(read("metrics.csv") + read("exploratory.csv"), "repeat")
-    compare(read("swapped.csv"), "unrelated_flip", "aligned_flip")
+    main()

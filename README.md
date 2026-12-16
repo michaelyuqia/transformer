@@ -1,6 +1,16 @@
 # Transformer from scratch · Provenire data experiments
 
-**Task B** · [Read the ceramic annotation pilot](provenire/REPORT.md) or [review the pre-run hypothesis](provenire/PLAN.md). Does a related second training label help a model recognize a technique sooner? The apparent early advantage disappeared when two label IDs were swapped. All records are synthetic.
+## Task B · Can a hotel learn from staff annotations?
+
+A guest says **“the bathtub is grimy.”** Housekeeping has previously handled **“the sink is dirty.”** Can teaching a model that *dirty* and *grimy* describe the same issue help it choose the right department?
+
+[Read the short report](provenire/REPORT.md) · [Original prediction](provenire/PLAN.md) · [Run one example](provenire/demo.py) · [Checkpoint data](provenire/hotel/metrics.csv)
+
+```sh
+python3 -m provenire.demo
+```
+
+The synthetic experiment found little early benefit. At step 400, useful tags reached 73.4% routing accuracy versus 50.9% with unrelated tags and 52.8% with routing records alone. The [earlier pilot](https://github.com/michaelyuqia/transformer/tree/1460bf69406d52460642305c6a608cff3647d35e/provenire) remains available for comparison.
 
 ## Task A · Model and inference experiments
 

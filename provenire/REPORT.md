@@ -1,67 +1,64 @@
-# Task B · Does additional semantic annotation help a model learn faster?
+# Task B · Who should handle a hotel guest's request?
 
-**Finding.** In a synthetic ceramics task, related labels helped slightly under one label assignment. Swapping the two label IDs erased that early advantage. Training exclusively on technique prediction gave the best early accuracy.
+**The staff tags helped later than we expected.** Early on, all three models were close to guessing. At update 400, models trained with useful issue tags routed 73.4% of test messages correctly, compared with 50.9% for unrelated tags and 52.8% for routing records alone. These are simulated messages with synthetic labels.
 
-## 1. Question and hypothesis
+## The hotel problem
 
-Can a second training question about a broad process help a small Transformer identify a specific technique sooner? Here, faster means better predictions after the same number of updates. We did not measure annotation cost or elapsed time.
+A hotel has a record showing that housekeeping handled **“the sink is dirty.”** Staff also tagged **“the sink is grimy”** as a dirt issue, but nobody recorded which department handled it. A new guest writes **“the bathtub is grimy.”** Can a small model send the request to housekeeping?
 
-The [plan recorded before training](https://github.com/michaelyuqia/transformer/blob/11cce6e48f6af28890878557c7fcde53ef4235dd/provenire/PLAN.md) predicted lower early technique loss when the extra labels grouped related techniques together. Both questions update the same cue embeddings. Learning a broad distinction might help the model narrow four possible techniques to two before it learns finer differences. Alternatively, the extra task might divert learning from the main question.
+In this hotel's policy, housekeeping handles dirt and stains. Maintenance handles damage and loose fittings. A bathtub can need either team. The model must learn from the description. Each word starts with a random embedding. The model comes with no knowledge that dirty and grimy mean similar things.
 
-## 2. Controlled experiment
+## What changed between groups?
 
-For the cue `spiral_ridge`, the model saw two separate training examples.
+| Group | What the model sees during training | Why include it? |
+|---|---|---|
+| Useful tags | Dirty and grimy share a tag. Broken and cracked share another. | Test whether grouping similar problems helps. |
+| Unrelated tags | Dirty and broken share a tag. Grimy and cracked share another. | Same messages and tag counts. The grouping gives no reliable clue about the department. |
+| Routing only | Repeat known department examples instead of asking for tags. | Compare against using only the records the hotel already has. |
 
-| Input | Target |
-|---|---|
-| vase spiral_ridge technique? | coiling |
-| vase spiral_ridge family? | building |
+The unrelated control uses exactly the same four label IDs as the useful condition. Their names mean nothing to the untrained model. We also reversed the assignments of those four IDs in both groups.
 
-At evaluation, a new pairing such as `bowl spiral_ridge technique?` had no family hint. All cues were familiar and each uniquely determined a technique. The model treated each cue as one arbitrary token. The mappings were invented.
+## Prediction and method
 
-Four forms and 16 cues gave 48 training and 16 held-out pairs. We changed only the answer to the family question.
+[Before training](https://github.com/michaelyuqia/transformer/blob/3188159a5c6a3b5726e9044925f919974660de0c/provenire/hotel/PLAN.md), we predicted lower **early** department loss with useful tags. Learning the same tag could make dirty and grimy produce similar predictions because both questions update the same word embeddings. The model could also memorize tag answers without transferring them.
 
-- **Aligned.** Coiling and slab building shared one family. Incising and stamping shared the other.
-- **Unrelated.** Within each technique, two cues belonged to each family. Every cue kept a fixed label. Both conditions had balanced family counts.
+- **Data.** Four fixtures and 16 descriptions. Eight descriptions have routing records for all fixtures. All 16 receive tags on sinks and mirrors in both tag groups. The 16 test messages combine the remaining eight descriptions with bathtubs and shelves. No department record for those descriptions enters training. A second split reverses which words have routing records.
+- **Controls.** The two tag groups differ only in their tag answers. The routing-only group never encounters the eight unassigned words in its training inputs, so it cannot isolate the effect of label meaning by itself.
+- **Training.** Task A NumPy Transformer, random weights, one head, width 32, five input positions, SGD at 0.15, full next-token loss. Each of 400 updates processes eight routing examples and eight secondary examples. Ten matched seeds × two splits × five conditions (two tag groups with two ID assignments each, plus one baseline) give 100 runs.
+- **Measurement.** The primary outcome was loss on the correct department averaged at updates 25, 50, 75, 100, 125 and 150. Lower is better. We averaged splits and ID assignments within each seed before comparing seeds. Accuracy uses the top prediction across all 30 vocabulary tokens.
 
-We reused Task A’s NumPy Transformer with fresh weights, one head, 32 features and SGD at 0.15. Ten paired seeds matched initialization and sample order. Each run used 500 updates of 12 pairs of sequences and all next-token targets. The primary metric was held-out technique loss averaged within each seed at steps 25, 50, 75, 100, 125 and 150. Lower loss means more probability assigned to the correct answer.
+## Results and failed prediction
 
-## 3. Results
+| Measure | Useful | Unrelated | Routing only |
+|---|---:|---:|---:|
+| Early loss | 0.8424 | 0.8435 | 0.7828 |
+| Early accuracy | 50.1% | 50.1% | 50.2% |
+| Step 250 accuracy | 54.1% | 52.0% | 50.0% |
+| Step 300 accuracy | 62.2% | 52.3% | 52.8% |
+| Step 400 accuracy | 73.4% | 50.9% | 52.8% |
+| Step 400 loss | 0.5508 | 1.0358 | 1.0726 |
 
-| Condition | Early loss | Early accuracy | Step 500 loss | Step 500 accuracy |
-|---|---:|---:|---:|---:|
-| Aligned | 1.3402 | 40.2% | 0.0165 | 100% |
-| Unrelated | 1.3776 | 37.2% | 0.0254 | 100% |
-| Aligned, IDs swapped | 1.3630 | 39.2% | 0.0190 | 100% |
-| Unrelated, IDs swapped | 1.3610 | 39.3% | 0.0246 | 100% |
-| Technique only | 0.8792 | 63.5% | 0.0046 | 100% |
+The planned early difference was −0.00107 nats, with a paired standard deviation of 0.00231. Only six of ten seeds favored useful labels. The experiment gives little support for a meaningful early benefit. The later gap is a separate finding.
 
-The first two rows were planned. The last three were exploratory. All 50 runs used the same ten seeds. The initial aligned-minus-unrelated difference was −0.0374 nats (paired SD 0.0510). Alignment helped in nine seeds. Seed 3 went the other way (+0.0488).
+**Measurement check.** Restricting choices to the two departments gave the same early and final accuracy averages. The model was not simply losing points for predicting words outside the department list.
 
-## 4. What challenged the result?
+**Design check.** Tests verify that none of the test descriptions appear in routing records and that tags are absent from the routing prompt. At step 400 the useful group beat the unrelated group in all four split and label configurations. Across seeds, it won nine comparisons and tied one. Its accuracy ranged from 43.8% to 100% after averaging within seed.
 
-**Measurement.** Renormalizing probabilities over only the four technique answers preserved the early gap (−0.0403). This makes a simple shift toward technique words an unlikely explanation. Both conditions learned their family labels by step 500, but they learned at different rates. At step 150, seed 3 scored 50% on aligned family questions and 81.25% on unrelated ones. Balanced labels did not guarantee equal difficulty.
+**Learning check.** Early training accuracy on the four tags was only 25.8% in each tag group, near chance. By step 400 it reached 78.3% for useful tags and 73.3% for unrelated tags. This timing is consistent with transfer developing after tag learning begins. It does not prove that mechanism.
 
-**Design.** We exchanged the two family target IDs in both conditions. Which cues belonged together stayed identical. The new early gap was +0.0020 (paired SD 0.0411). Alignment helped in only four seeds. Different output columns start with different random weights, so the swap can affect early learning. The experiment does not isolate the cause. Averaging both assignments within each seed gave a smaller exploratory gap of −0.0177, favoring alignment in seven seeds.
+## What this means for Provenire
 
-**Alternative use of the budget.** Replacing each family question with a duplicate technique question lowered early loss in all ten seeds. Duplicating rows leaves their average gradient unchanged. This comparison therefore tests focusing updates entirely on technique prediction. It cannot distinguish the effects of removing a competing objective and giving the technique objective more weight.
+A useful annotation may connect two ways of reporting the same issue when only one has a recorded outcome. The pilot supports testing that idea with real staff. It cannot establish a commercial benefit, a saving in training time, or the value of human authorship. All descriptions in the tag groups were familiar by evaluation, and every message used one template. Would the late gap persist with natural phrasing, different controls or a longer run?
 
-## 5. Conclusion and open questions
+## Reproduce
 
-The predicted early benefit was sensitive to label assignment. A small late loss advantage remained under both assignments, but every condition answered all 16 questions correctly by step 500. The pilot gives no reason to claim that human annotation generally improves learning.
-
-Would the early difference persist across new cue partitions and independent initializations? Did the model actually group related cues internally? A replication should balance label assignments from the start, vary the cue partitions and inspect the learned representations. This study used synthetic tokens, no expert judgments or images, and tested only unseen combinations of familiar cues.
-
-## Reproduce from the repository root
+From the repository root with NumPy installed, run:
 
 ```sh
 python3 -m unittest -v
+python3 -m provenire.demo
 python3 -m provenire.experiment
 python3 -m provenire.summary
 ```
 
-[Implementation](experiment.py) · [Tests](../test_provenire.py) · [Planned runs](metrics.csv) · [Label swap](swapped.csv) · [Technique only](exploratory.csv)
-
-The experiment rewrites the three CSV files. Family accuracy is undefined for technique-only runs. For the exploratory pooled comparison, average the two printed early loss differences for each matching seed before summarizing across seeds.
-
-AI assistance was used for design, implementation, execution and analysis. Both follow-up comparisons were added after seeing the initial results.
+The demo follows one request. In that example even unrelated tags happen to get the final answer right. The full experiment rewrites [all checkpoint data](hotel/metrics.csv). See the [training code](experiment.py), [analysis](summary.py) and [tests](../test_provenire.py). AI assisted with design, implementation, execution and analysis.

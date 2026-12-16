@@ -1,112 +1,111 @@
-"""Run from the repository root with python3 -m provenire.experiment."""
+"""Synthetic hotel tickets. Run python3 -m provenire.experiment from the project root."""
 
-import csv
 from pathlib import Path
+import csv
 import numpy as np
-from model import initialize, loss_and_grad, forward, softmax
+from model import initialize, forward, loss_and_grad, softmax
 
-ROOT = Path(__file__).resolve().parent
-FORMS = "bowl vase plate cup".split()
-TECH = "coiling slab_building incising stamping".split()
-FAMILIES = ["building", "marking"]
-# Synthetic descriptors only. The rule is a convention for this test.
-CUES = [
-    "spiral_ridge rope_seam coil_join stacked_rolls",
-    "panel_edge slab_joint flat_panel sheet_join",
-    "cut_line carved_arc scratched_line etched_groove",
-    "seal_imprint pressed_star repeated_stamp impressed_dot",
-]
-CUES = [word for group in CUES for word in group.split()]
-WORDS = FORMS + CUES + TECH + FAMILIES + ["technique?", "family?"]
-ID = {word: i for i, word in enumerate(WORDS)}
-ARMS = ("aligned", "unrelated")
-
-
-def dataset(arm):
-    if arm not in ARMS:
-        raise ValueError(arm)
-    train, held = [], []
-    for i, cue in enumerate(CUES):
-        technique, j = divmod(i, 4)
-        family = technique // 2 if arm == "aligned" else j % 2
-        for f, form in enumerate(FORMS):
-            pair = [
-                [ID[form], ID[cue], ID[q], ID[a]]
-                for q, a in [
-                    ("technique?", TECH[technique]),
-                    ("family?", FAMILIES[family]),
-                ]
-            ]
-            (held if f == (technique + j) % 4 else train).append(pair)
-    return np.array(train), np.array(held)
+ROOT = Path(__file__).resolve().parent / "hotel"
+# Hotel policy for the exercise. Position within a row sets the unrelated control.
+ISSUES = {
+    "dirt": ["dirty", "grimy", "dusty", "greasy"],
+    "stain": ["stained", "smudged", "marked", "spotted"],
+    "damage": ["broken", "cracked", "chipped", "damaged"],
+    "loose_fitting": ["loose", "wobbly", "unstable", "detached"],
+}
+TEAMS = ["housekeeping", "maintenance"]
+FIXTURES = ["sink", "mirror", "bathtub", "shelf"]
+VOCAB = (
+    ["the", "is", "department?", "issue?"]
+    + FIXTURES
+    + TEAMS
+    + list(ISSUES)
+    + sum(ISSUES.values(), [])
+)
+ID = {word: i for i, word in enumerate(VOCAB)}
+ARMS = ("useful", "unrelated", "routing_only")
 
 
-def score(p, rows, choices):
-    logits = forward(p, rows[:, :-1])[0][:, -1]
-    prob = softmax(logits)
-    ans = rows[:, -1]
-    selected = prob[np.arange(len(rows)), ans]
-    mass = prob[:, [ID[c] for c in choices]].sum(1)
-    return (
-        -np.log(selected).mean(),
-        (prob.argmax(1) == ans).mean(),
-        mass.mean(),
-        -np.log(selected / mass).mean(),
-    )
+def ticket(fixture, word, question, answer):
+    return [ID[w] for w in ("the", fixture, "is", word, question, answer)]
 
 
-def schedule(seed):
-    return np.random.default_rng(1000 + seed).integers(0, 48, size=(500, 12))
+def dataset(arm, split, reverse=False):
+    """Split A=0, B=1. Tag vocabulary stays fixed when target IDs reverse."""
+    if arm not in ARMS or split not in (0, 1):
+        raise ValueError("Invalid condition")
+    routes, tags, held = [], [], []
+    labels = list(ISSUES)[::-1] if reverse else list(ISSUES)
+    for group, words in enumerate(ISSUES.values()):
+        for index, word in enumerate(words):
+            routed = (index + group) % 2 == split
+            tag = labels[index if arm == "unrelated" else group]
+            for f, fixture in enumerate(FIXTURES):
+                row = ticket(fixture, word, "department?", TEAMS[group // 2])
+                if routed:
+                    routes.append(row)
+                if f < 2:
+                    tags.append(ticket(fixture, word, "issue?", tag))
+                elif not routed:
+                    held.append(row)
+    return tuple(np.array(rows) for rows in (routes, tags, held))
 
 
-def run(seed, arm):
-    train, held = dataset("aligned" if arm == "repeat" else arm.removesuffix("_flip"))
-    if arm.endswith("_flip"):
-        for split in (train, held):
-            split[:, 1, -1] = sum(ID[w] for w in FAMILIES) - split[:, 1, -1]
-    if arm == "repeat":
-        train[:, 1] = train[:, 0]  # same target budget, no family question
-    p = initialize(len(WORDS), 3, 32, seed)
-    batches = schedule(seed)
-    for step in range(501):
+def metrics(p, rows):
+    z = forward(p, rows[:, :-1])[0][:, -1]
+    y = rows[:, -1]
+    prob = softmax(z)[np.arange(len(y)), y]
+    teams = np.array([ID[t] for t in TEAMS])
+    choice = teams[z[:, teams].argmax(1)]
+    return -np.log(prob).mean(), (z.argmax(1) == y).mean(), (choice == y).mean()
+
+
+def run(seed, split, arm, reverse=False, observe=None):
+    routes, tags, held = dataset(arm, split, reverse)
+    p = initialize(len(VOCAB), 5, 32, seed)
+    rng = np.random.default_rng(1000 + seed)
+    schedule = rng.integers(0, 32, size=(400, 2, 8))
+    for step in range(401):
         if step % 25 == 0:
-            loss, acc, mass, conditional = score(p, held[:, 0], TECH)
-            train_loss, train_acc, *_ = score(p, train[:, 0], TECH)
-            family_acc = (
-                score(p, held[:, 1], FAMILIES)[1] if arm != "repeat" else float("nan")
-            )
+            if observe is not None:
+                observe(step, p)
+            loss, acc, forced = metrics(p, held)
+            tag_acc = metrics(p, tags)[1] if arm != "routing_only" else ""
             yield [
                 seed,
+                split,
                 arm,
+                int(reverse),
                 step,
                 loss,
                 acc,
-                mass,
-                conditional,
-                train_loss,
-                train_acc,
-                family_acc,
+                forced,
+                metrics(p, routes)[1],
+                tag_acc,
             ]
-        if step == 500:
+        if step == 400:
             break
-        rows = train[batches[step]].reshape(-1, 4)
-        grads = loss_and_grad(p, rows[:, :-1], rows[:, 1:], True)
-        for name in p:
-            p[name] -= 0.15 * grads[name]
+        a, b = schedule[step]
+        secondary = routes[a] if arm == "routing_only" else tags[b]
+        batch = np.concatenate([routes[a], secondary])
+        g = loss_and_grad(p, batch[:, :-1], batch[:, 1:], True)
+        for key in p:
+            p[key] -= 0.15 * g[key]
 
 
-def save(filename, arms):
-    with (ROOT / filename).open("w", newline="") as file:
-        writer = csv.writer(file, lineterminator="\n")
-        writer.writerow(
-            "seed arm step nll accuracy technique_mass conditional_nll train_nll train_accuracy family_accuracy".split()
+def main():
+    with (ROOT / "metrics.csv").open("w", newline="") as f:
+        out = csv.writer(f, lineterminator="\n")
+        out.writerow(
+            "seed split arm reverse step nll accuracy two_choice routed_accuracy tag_accuracy".split()
         )
         for seed in range(10):
-            for arm in arms:
-                writer.writerows(run(seed, arm))
+            for split in (0, 1):
+                for arm in ARMS:
+                    for flip in [False] if arm == "routing_only" else [False, True]:
+                        out.writerows(run(seed, split, arm, flip))
+            print("Finished seed", seed, flush=True)
 
 
 if __name__ == "__main__":
-    save("metrics.csv", ARMS)
-    save("exploratory.csv", ["repeat"])
-    save("swapped.csv", ["aligned_flip", "unrelated_flip"])
+    main()
