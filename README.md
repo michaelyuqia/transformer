@@ -1,4 +1,8 @@
-# transformer
+# Transformer from scratch · Provenire data experiments
+
+**Task B** · [Read the ceramic annotation pilot](provenire/REPORT.md) or [review the pre-run hypothesis](provenire/PLAN.md). Does a related second training label help a model recognize a technique sooner? The apparent early advantage disappeared when two label IDs were swapped. All records are synthetic.
+
+## Task A · Model and inference experiments
 
 A NumPy Transformer trained from random weights on a Shakespeare excerpt. The same implementation also runs a 16-sentence exercise where each prediction can be checked by hand. Neither path uses autograd.
 
