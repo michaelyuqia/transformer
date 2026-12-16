@@ -1,16 +1,22 @@
-# Transformer from scratch · Provenire data experiments
+# Transformer from scratch · Provenire 3D
 
-## Task B · Can a hotel learn from staff annotations?
+## Was this groove intentional? / 这道凹痕是有意留下的吗？
 
-A guest says **“the bathtub is grimy.”** Housekeeping has previously handled **“the sink is dirty.”** Can teaching a model that *dirty* and *grimy* describe the same issue help it choose the right department?
+A simulated 3D relief scan shows a groove. A studio reviewer checks the same region in an earlier photo. What does that observation add to the shape alone?
 
-[Read the short report](provenire/REPORT.md) · [Original prediction](provenire/PLAN.md) · [Run one example](provenire/demo.py) · [Checkpoint data](provenire/hotel/metrics.csv)
+模拟浮雕点云显示了一道凹痕。工作室人员核对了旧照中相同的位置。与只看形状相比，这条记录能多告诉我们什么？
+
+![3D surface samples / 三维表面样例](provenire/relief/patches.svg)
+
+[Task B bilingual report / 双语报告](provenire/REPORT.md) · [Region annotation / 局部标注](provenire/relief/annotation.json) · [Pre-run plan / 原始计划](provenire/PLAN.md) · [Earlier hotel study / 酒店实验存档](https://github.com/michaelyuqia/transformer/tree/c2a412cdfb4abbb62b2a3ef1a6a3ad0d70085ce4/provenire)
 
 ```sh
 python3 -m provenire.demo
 ```
 
-The synthetic experiment found little early benefit. At step 400, useful tags reached 73.4% routing accuracy versus 50.9% with unrelated tags and 52.8% with routing records alone. The [earlier pilot](https://github.com/michaelyuqia/transformer/tree/1460bf69406d52460642305c6a608cff3647d35e/provenire) remains available for comparison.
+The demo holds geometry fixed and changes only the evidence. All observations and histories are simulated. The Transformer consumes measured features. No real photographs or artists’ statements were used.
+
+演示固定三维几何，只改变档案记录。模型读取从点云提取的特征。全部历史和观察均为模拟，未使用真实作品照片或艺术家陈述。
 
 ## Task A · Model and inference experiments
 

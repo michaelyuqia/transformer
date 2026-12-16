@@ -1,62 +1,55 @@
 import unittest
 import numpy as np
-from provenire.experiment import ARMS, ID, ISSUES, TEAMS, dataset, run
+from provenire.geometry import ANGLES, DEPTHS, ROOT, patch, measure
+from provenire.experiment import ID, ARMS, build, prompt, run
 
 
-class HotelTests(unittest.TestCase):
-    def test_no_route_leakage(self):
-        for split in [0, 1]:
-            routes, tags, test = dataset("useful", split)
-            self.assertEqual((len(routes), len(tags), len(test)), (32, 32, 16))
-            self.assertFalse(set(routes[:, 3]) & set(test[:, 3]))
-            self.assertTrue(set(test[:, 3]) <= set(tags[:, 3]))
-            self.assertFalse(
-                set(map(tuple, tags[:, :4])) & set(map(tuple, test[:, :4]))
+class ReliefTests(unittest.TestCase):
+    def test_geometry(self):
+        for angle in ANGLES:
+            for depth in DEPTHS:
+                for wavy in (False, True):
+                    cloud = patch(wavy, depth, angle)
+                    self.assertEqual(cloud.shape, (1681, 3))
+                    self.assertEqual(
+                        measure(cloud), ("wavy" if wavy else "straight", depth, angle)
+                    )
+        for name in ("straight", "wavy"):
+            self.assertEqual(
+                measure(np.loadtxt(ROOT / (name + ".ply"), skiprows=8)), (name, 1.0, 45)
             )
-            self.assertFalse(
-                np.isin(test[:, :-1], [ID[k] for k in list(ISSUES) + TEAMS]).any()
-            )
-            self.assertEqual(sum(test[:, -1] == ID["housekeeping"]), 8)
 
-    def test_matched_labels(self):
-        for split in (0, 1):
-            for flip in (True, False):
-                a = dataset("useful", split, flip)
-                b = dataset("unrelated", split, flip)
-                for i in (0, 2):
-                    np.testing.assert_array_equal(a[i], b[i])
-                np.testing.assert_array_equal(a[1][:, :-1], b[1][:, :-1])
-                for label in ISSUES:
-                    for group in (a, b):
-                        words = set(group[1][group[1][:, -1] == ID[label], 3])
-                        self.assertEqual(len(words), 4)
-                        for rows in (group[0], group[2]):
-                            selected = rows[np.isin(rows[:, 3], list(words))]
-                            self.assertEqual(len(set(selected[:, 3])), 2)
-                            self.assertEqual(
-                                len(set(selected[:, -1])), 1 if group is a else 2
-                            )
+    def test_split(self):
+        train, test = build()
+        self.assertEqual((len(train), len(test)), (384, 128))
+        self.assertFalse(set(map(tuple, train[:, :3])) & set(map(tuple, test[:, :3])))
+        for i in range(3):
+            self.assertEqual(set(train[:, i]), set(test[:, i]))
 
-    def test_flips_and_seeds(self):
-        for arm in ARMS:
-            if arm != "routing_only":
-                self.assertTrue(
-                    np.all(dataset(arm, 0)[1][:, -1] != dataset(arm, 0, True)[1][:, -1])
+    def test_controls(self):
+        for data in build():
+            for key in np.unique(data[:, :3], axis=0):
+                rows = data[(data[:, :3] == key).all(1)]
+                self.assertEqual(len(rows), 16)
+                self.assertEqual(sum(rows[:, 5] == ID["intentional"] + key[0]), 12)
+                self.assertEqual(
+                    sum(rows[:, 3] - ID["visible"] == rows[:, 5] - ID["intentional"]),
+                    14,
                 )
-            self.assertEqual(next(run(0, 0, arm))[5:9], next(run(0, 0, "useful"))[5:9])
-        self.assertEqual(
-            set(dataset("useful", 0)[0][:, 3]), set(dataset("useful", 1)[2][:, 3])
-        )
+                np.testing.assert_array_equal(np.sort(rows[:, 3]), np.sort(rows[:, 4]))
+                for y in np.unique(rows[:, 5]):
+                    self.assertEqual(
+                        np.mean(rows[rows[:, 5] == y, 4] == ID["visible"]),
+                        np.mean(rows[:, 4] == ID["visible"]),
+                    )
+            for arm in ARMS:
+                x = prompt(data, arm)
+                self.assertFalse(np.isin(x, data[:, -1]).any())
+                np.testing.assert_array_equal(x[:, :3], data[:, :3])
+                self.assertTrue(np.all(x[:, 4] == ID["origin?"]))
 
-    def test_example(self):
-        def row(text):
-            return [ID[w] for w in text.split()]
-
-        routes, tags, test = dataset("useful", 0)
-        self.assertIn(
-            row("the sink is dirty department? housekeeping"), routes.tolist()
-        )
-        self.assertIn(row("the sink is grimy issue? dirt"), tags.tolist())
-        self.assertIn(
-            row("the bathtub is grimy department? housekeeping"), test.tolist()
-        )
+    def test_identical_initial_masked_results(self):
+        train, test = build()
+        baseline = next(run(train, test, 0, "scan"))[-2:]
+        for arm in ARMS:
+            self.assertEqual(next(run(train, test, 0, arm))[-2:], baseline)

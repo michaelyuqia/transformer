@@ -1,110 +1,111 @@
-"""Synthetic hotel tickets. Run python3 -m provenire.experiment from the project root."""
+"""Run python3 -m provenire.experiment from the repository root."""
 
-from pathlib import Path
 import csv
 import numpy as np
 from model import initialize, forward, loss_and_grad, softmax
+from .geometry import ROOT, ANGLES, DEPTHS, measure, patch
 
-ROOT = Path(__file__).resolve().parent / "hotel"
-# Hotel policy for the exercise. Position within a row sets the unrelated control.
-ISSUES = {
-    "dirt": ["dirty", "grimy", "dusty", "greasy"],
-    "stain": ["stained", "smudged", "marked", "spotted"],
-    "damage": ["broken", "cracked", "chipped", "damaged"],
-    "loose_fitting": ["loose", "wobbly", "unstable", "detached"],
-}
-TEAMS = ["housekeeping", "maintenance"]
-FIXTURES = ["sink", "mirror", "bathtub", "shelf"]
+ARMS = ("scan", "shape", "mislinked", "linked")
+ANSWERS = ("intentional", "later")
 VOCAB = (
-    ["the", "is", "department?", "issue?"]
-    + FIXTURES
-    + TEAMS
-    + list(ISSUES)
-    + sum(ISSUES.values(), [])
+    ["straight", "wavy"]
+    + [f"{d}mm" for d in DEPTHS]
+    + [f"{a}deg" for a in ANGLES]
+    + ["missing", "linear", "curved", "visible", "absent", "origin?"]
+    + list(ANSWERS)
 )
-ID = {word: i for i, word in enumerate(VOCAB)}
-ARMS = ("useful", "unrelated", "routing_only")
+ID = {w: i for i, w in enumerate(VOCAB)}
 
 
-def ticket(fixture, word, question, answer):
-    return [ID[w] for w in ("the", fixture, "is", word, question, answer)]
+def build():
+    """Sixteen mutually exclusive synthetic histories per patch. Never feed history IDs."""
+    train, test = [], []
+    for wavy in (False, True):
+        for i, d in enumerate(DEPTHS):
+            for j, angle in enumerate(ANGLES):
+                shape, depth, direction = measure(patch(wavy, d, angle))
+                common = int(wavy)
+                truth = np.array([common] * 12 + [1 - common] * 4)
+                seen = truth.copy()
+                seen[[0, 12]] = 1 - seen[[0, 12]]
+                # There are 11+1=12 records matching the common origin.
+                # Reassign those records to 9 of 12 majority and 3 of 4 minority histories.
+                # The mislinked observation is exactly independent of origin within each scan.
+                shuffled = np.array(([common] * 3 + [1 - common]) * 4)
+                for n in range(16):
+                    (test if i == j else train).append(
+                        [
+                            ID[shape],
+                            ID[f"{depth}mm"],
+                            ID[f"{direction}deg"],
+                            ID["visible"] + int(seen[n]),
+                            ID["visible"] + int(shuffled[n]),
+                            ID[ANSWERS[truth[n]]],
+                        ]
+                    )
+    return np.array(train), np.array(test)
 
 
-def dataset(arm, split, reverse=False):
-    """Split A=0, B=1. Tag vocabulary stays fixed when target IDs reverse."""
-    if arm not in ARMS or split not in (0, 1):
-        raise ValueError("Invalid condition")
-    routes, tags, held = [], [], []
-    labels = list(ISSUES)[::-1] if reverse else list(ISSUES)
-    for group, words in enumerate(ISSUES.values()):
-        for index, word in enumerate(words):
-            routed = (index + group) % 2 == split
-            tag = labels[index if arm == "unrelated" else group]
-            for f, fixture in enumerate(FIXTURES):
-                row = ticket(fixture, word, "department?", TEAMS[group // 2])
-                if routed:
-                    routes.append(row)
-                if f < 2:
-                    tags.append(ticket(fixture, word, "issue?", tag))
-                elif not routed:
-                    held.append(row)
-    return tuple(np.array(rows) for rows in (routes, tags, held))
+def prompt(rows, arm):
+    x = np.empty((len(rows), 5), dtype=int)
+    x[:, :3] = rows[:, :3]
+    x[:, 3] = {
+        "scan": ID["missing"],
+        "shape": ID["linear"] + rows[:, 0],
+        "linked": rows[:, 3],
+        "mislinked": rows[:, 4],
+    }[arm]
+    x[:, 4] = ID["origin?"]
+    return x
 
 
-def metrics(p, rows):
-    z = forward(p, rows[:, :-1])[0][:, -1]
+def assess(p, rows, arm):
+    logits = forward(p, prompt(rows, arm))[0][:, -1]
+    pred = logits.argmax(1)
     y = rows[:, -1]
-    prob = softmax(z)[np.arange(len(y)), y]
-    teams = np.array([ID[t] for t in TEAMS])
-    choice = teams[z[:, teams].argmax(1)]
-    return -np.log(prob).mean(), (z.argmax(1) == y).mean(), (choice == y).mean()
+    prob = softmax(logits)[np.arange(len(y)), y]
+    two = logits[:, [ID[a] for a in ANSWERS]].argmax(1) + ID["intentional"]
+    photo = rows[:, 3] - ID["visible"] + ID["intentional"]
+    disagree = photo != rows[:, 0] + ID["intentional"]
+    return [
+        -np.log(prob).mean(),
+        (pred == y).mean(),
+        (two == y).mean(),
+        (pred[disagree] == y[disagree]).mean(),
+        (pred[disagree] == photo[disagree]).mean(),
+    ]
 
 
-def run(seed, split, arm, reverse=False, observe=None):
-    routes, tags, held = dataset(arm, split, reverse)
+def run(train, test, seed, arm, observe=None):
     p = initialize(len(VOCAB), 5, 32, seed)
-    rng = np.random.default_rng(1000 + seed)
-    schedule = rng.integers(0, 32, size=(400, 2, 8))
+    indices = np.random.default_rng(1000 + seed).integers(0, len(train), size=(400, 16))
+    both = np.stack([prompt(train, arm), prompt(train, "scan")], axis=1)
+    targets = np.repeat(train[:, None, -1:], 2, axis=1)
+    data = np.concatenate((both, targets), axis=2)
     for step in range(401):
         if step % 25 == 0:
-            if observe is not None:
+            if observe:
                 observe(step, p)
-            loss, acc, forced = metrics(p, held)
-            tag_acc = metrics(p, tags)[1] if arm != "routing_only" else ""
-            yield [
-                seed,
-                split,
-                arm,
-                int(reverse),
-                step,
-                loss,
-                acc,
-                forced,
-                metrics(p, routes)[1],
-                tag_acc,
-            ]
+            yield [seed, arm, step, *assess(p, test, arm), *assess(p, test, "scan")[:2]]
         if step == 400:
             break
-        a, b = schedule[step]
-        secondary = routes[a] if arm == "routing_only" else tags[b]
-        batch = np.concatenate([routes[a], secondary])
+        batch = data[indices[step]].reshape(-1, 6)
         g = loss_and_grad(p, batch[:, :-1], batch[:, 1:], True)
-        for key in p:
-            p[key] -= 0.15 * g[key]
+        for k in p:
+            p[k] -= 0.15 * g[k]
 
 
 def main():
+    train, test = build()
     with (ROOT / "metrics.csv").open("w", newline="") as f:
         out = csv.writer(f, lineterminator="\n")
         out.writerow(
-            "seed split arm reverse step nll accuracy two_choice routed_accuracy tag_accuracy".split()
+            "seed arm step nll accuracy two_choice conflict_accuracy follows_photo masked_nll masked_accuracy".split()
         )
         for seed in range(10):
-            for split in (0, 1):
-                for arm in ARMS:
-                    for flip in [False] if arm == "routing_only" else [False, True]:
-                        out.writerows(run(seed, split, arm, flip))
-            print("Finished seed", seed, flush=True)
+            for arm in ARMS:
+                out.writerows(run(train, test, seed, arm))
+            print("Completed seed", seed, flush=True)
 
 
 if __name__ == "__main__":

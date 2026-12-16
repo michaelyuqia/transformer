@@ -1,0 +1,27 @@
+{
+  "synthetic": true,
+  "asset_id": "demo-relief-01",
+  "region_id": "groove-01",
+  "source": {
+    "file": "straight.ply",
+    "units": "mm",
+    "coordinate_frame": "local patch",
+    "selection": "all 1681 vertices of this patch"
+  },
+  "measurements": {"path": "straight", "depth_mm": 1.0, "orientation_degrees": 45},
+  "review": {
+    "role": "studio archivist",
+    "reference_id": "simulated-studio-photo-01",
+    "reference_exists": false,
+    "observation": "visible",
+    "en": "The groove is visible at this location in the earlier studio image.",
+    "zh": "早期工作室照片的对应位置可以看到这道凹痕。"
+  },
+  "artist_statement": {
+    "status": "unconfirmed",
+    "question_en": "Did you deliberately leave this groove in the finished relief? What purpose did it serve?",
+    "question_zh": "您是否有意在浮雕成品上保留了这道凹痕？当时想达到什么效果？",
+    "answer": null
+  },
+  "usage_permission": "No real artwork or photo supplied. No license inferred."
+}

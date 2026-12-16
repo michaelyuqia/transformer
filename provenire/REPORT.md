@@ -1,58 +1,69 @@
-# Task B · Who should handle a hotel guest's request?
+# Provenire · What can a studio tell us that a scan cannot?
+# 3D 扫描之外，工作室能补充什么信息？
 
-**The staff tags helped later than we expected.** Early on, all three models were close to guessing. At update 400, models trained with useful issue tags routed 73.4% of test messages correctly, compared with 50.9% for unrelated tags and 52.8% for routing records alone. These are simulated messages with synthetic labels.
+A groove appears on a ceramic relief. An XYZ scan records its shape. A studio archivist can check the same location in an earlier photograph. Only the artist or other reliable documentation could explain why the groove was left there. These are separate claims.
 
-## The hotel problem
+陶瓷浮雕上有一道凹痕。点云记录它的形状。工作室档案员能核对早期照片的对应位置。至于为什么留下这道痕迹，还需要艺术家说明或其他可靠记录。三类信息应分开保存。
 
-A hotel has a record showing that housekeeping handled **“the sink is dirty.”** Staff also tagged **“the sink is grimy”** as a dirt issue, but nobody recorded which department handled it. A new guest writes **“the bathtub is grimy.”** Can a small model send the request to housekeeping?
+![Two simulated surface patches / 两块模拟浮雕](relief/patches.svg)
 
-In this hotel's policy, housekeeping handles dirt and stains. Maintenance handles damage and loose fittings. A bathtub can need either team. The model must learn from the description. Each word starts with a random embedding. The model comes with no knowledge that dirty and grimy mean similar things.
+[Sample annotation / 标注样例](relief/annotation.json) · [Straight / 直线](relief/straight.ply) · [Wavy / 波浪形](relief/wavy.ply) · [Pre-run plan / 实验前假设](https://github.com/michaelyuqia/transformer/blob/18b84ad5db5fa0c4158c957697a7a2f80590aa59/provenire/PLAN.md)
 
-## What changed between groups?
+## 1. Question and prediction / 问题与假设
 
-| Group | What the model sees during training | Why include it? |
-|---|---|---|
-| Useful tags | Dirty and grimy share a tag. Broken and cracked share another. | Test whether grouping similar problems helps. |
-| Unrelated tags | Dirty and broken share a tag. Grimy and cracked share another. | Same messages and tag counts. The grouping gives no reliable clue about the department. |
-| Routing only | Repeat known department examples instead of asking for tags. | Compare against using only the records the hotel already has. |
+Can a correctly linked observation help distinguish an intentional groove from a later mark? We expected lower loss than with mislinked records because geometry alone cannot separate identical surfaces with different histories. We also expected most of the advantage to vanish when the observation was withheld. We did not know when the model would begin trusting the record over geometry.
 
-The unrelated control uses exactly the same four label IDs as the useful condition. Their names mean nothing to the untrained model. We also reversed the assignments of those four IDs in both groups.
+同一处凹痕可能有不同来历。我们预计，正确关联的历史照片记录能降低预测误差。判断时拿走这条记录，优势应该大部分消失。真正未知的是，当形状和档案冲突时，模型会在训练的哪个阶段开始更多地采用档案信息？
 
-## Prediction and method
+## 2. Design / 实验设计
 
-[Before training](https://github.com/michaelyuqia/transformer/blob/3188159a5c6a3b5726e9044925f919974660de0c/provenire/hotel/PLAN.md), we predicted lower **early** department loss with useful tags. Learning the same tag could make dirty and grimy produce similar predictions because both questions update the same word embeddings. The model could also memorize tag answers without transferring them.
+All data are simulated. We generated 32 XYZ patches from two paths, four depths and four angles. A geometry extractor converts 1,681 points per patch into **path, depth and orientation** tokens. The Task A Transformer reads these tokens and a note, without seeing raw images or raw XYZ coordinates.
 
-- **Data.** Four fixtures and 16 descriptions. Eight descriptions have routing records for all fixtures. All 16 receive tags on sinks and mirrors in both tag groups. The 16 test messages combine the remaining eight descriptions with bathtubs and shelves. No department record for those descriptions enters training. A second split reverses which words have routing records.
-- **Controls.** The two tag groups differ only in their tag answers. The routing-only group never encounters the eight unassigned words in its training inputs, so it cannot isolate the effect of label meaning by itself.
-- **Training.** Task A NumPy Transformer, random weights, one head, width 32, five input positions, SGD at 0.15, full next-token loss. Each of 400 updates processes eight routing examples and eight secondary examples. Ten matched seeds × two splits × five conditions (two tag groups with two ID assignments each, plus one baseline) give 100 runs.
-- **Measurement.** The primary outcome was loss on the correct department averaged at updates 25, 50, 75, 100, 125 and 150. Lower is better. We averaged splits and ID assignments within each seed before comparing seeds. Accuracy uses the top prediction across all 30 vocabulary tokens.
+全部数据均为模拟。我们生成了 32 个三维表面局部，每个有 1,681 个点。程序先测出**走向、深度、角度**，再把它们和一条记录交给 Task A 的 Transformer。模型不直接读取原始点云或照片。
 
-## Results and failed prediction
+Each patch has 16 alternative histories. The simulated rule makes 12 of 16 straight grooves intentional and 12 of 16 wavy grooves later marks. The photo observation agrees with the origin in 14 of 16 cases. These are assumptions we programmed. Real photographs can miss existing marks, and a mark present in the studio can still be accidental.
 
-| Measure | Useful | Unrelated | Routing only |
-|---|---:|---:|---:|
-| Early loss | 0.8424 | 0.8435 | 0.7828 |
-| Early accuracy | 50.1% | 50.1% | 50.2% |
-| Step 250 accuracy | 54.1% | 52.0% | 50.0% |
-| Step 300 accuracy | 62.2% | 52.3% | 52.8% |
-| Step 400 accuracy | 73.4% | 50.9% | 52.8% |
-| Step 400 loss | 0.5508 | 1.0358 | 1.0726 |
+每个局部对应 16 种假想历史。我们设定直线凹痕中 12 个是有意设计，波浪形凹痕中 12 个是后来出现的。旧照记录在 16 次中有 14 次与设定的来源一致。这些比例是实验条件。现实中，旧照可能漏掉细节，作品在工作室时也可能已有意外划痕。
 
-The planned early difference was −0.00107 nats, with a paired standard deviation of 0.00231. Only six of ten seeds favored useful labels. The experiment gives little support for a meaningful early benefit. The later gap is a separate finding.
+We trained on 24 patches (384 histories) and held out 8 patches (128 histories) with new depth–angle combinations. Ten matched seeds, four conditions, 400 SGD updates each, one attention head, width 32, learning rate 0.15. Each batch used the same 16 histories twice, once with the assigned note and once without. We measured origin predictions every 25 steps. The **primary comparison** permutes the observation within each identical scan, preserving its counts and removing its association with the individual history.
 
-**Measurement check.** Restricting choices to the two departments gave the same early and final accuracy averages. The model was not simply losing points for predicting words outside the department list.
+训练集有 24 个局部、384 种历史，评估集有 8 个局部、128 种历史，深度与角度的组合在训练中没有出现过。四组各用相同的 10 个随机种子，每次训练 400 步。每批 16 种历史各出现两次，一次带指定记录，一次隐藏记录。每 25 步评估一次。**主对照**只在同一份点云的不同历史之间重排记录，保持记录总数和比例不变。
 
-**Design check.** Tests verify that none of the test descriptions appear in routing records and that tags are absent from the routing prompt. At step 400 the useful group beat the unrelated group in all four split and label configurations. Across seeds, it won nine comparisons and tied one. Its accuracy ranged from 43.8% to 100% after averaging within seed.
+## 3. Results / 结果
 
-**Learning check.** Early training accuracy on the four tags was only 25.8% in each tag group, near chance. By step 400 it reached 78.3% for useful tags and 73.3% for unrelated tags. This timing is consistent with transfer developing after tag learning begins. It does not prove that mechanism.
+| Evidence at prediction / 判断时的信息 | Early accuracy / 早期 | Step 400 / 第400步 | Final loss / 最终损失 | Record hidden / 隐藏记录 |
+|---|---:|---:|---:|---:|
+| Geometry alone / 仅几何 | 59.9% | 75.0% | 0.5890 | 75.0% |
+| Repeat shape / 重复描述形状 | 63.6% | 75.0% | 0.5866 | 74.4% |
+| Mislinked photo / 旧照记录错配 | 61.0% | 75.0% | 0.5874 | 75.0% |
+| Linked photo / 旧照记录正确关联 | 69.3% | **86.4%** | **0.3767** | 71.3% |
 
-## What this means for Provenire
+Early accuracy averages six checkpoints from steps 25 to 150. The linked-minus-mislinked final loss difference averaged −0.2107 nats (paired SD 0.0140), lower in all ten seeds. Seeds measure initialization and sampling variation on one synthetic dataset. They do not represent different studios.
 
-A useful annotation may connect two ways of reporting the same issue when only one has a recorded outcome. The pilot supports testing that idea with real staff. It cannot establish a commercial benefit, a saving in training time, or the value of human authorship. All descriptions in the tag groups were familiar by evaluation, and every message used one template. Would the late gap persist with natural phrasing, different controls or a longer run?
+早期准确率是第 25 至 150 步六个检查点的平均值。最终正确关联组比错配组平均少 0.2107 的损失，10 个种子方向一致。它们只代表同一模拟数据下的不同初始化与抽样，不能当作 10 家工作室。
 
-## Reproduce
+## 4. What surprised us / 反常结果与排查
 
-From the repository root with NumPy installed, run:
+When the two signals conflicted, the model followed the photo 45% of the time at step 125, 85% at step 300, 100% at step 375 and 91.25% at step 400. The progression was uneven. Accuracy reached 87.5% at step 375 and fell to 86.4% by step 400. We retained the planned endpoint.
+
+当两类信息冲突时，模型跟随旧照记录的比例在第 125 步是 45%，第 300 步是 85%，第 375 步达到 100%，第 400 步回落到 91.25%。学习过程有波动。第 375 步准确率达到 87.5%，最终下降到 86.4%。报告保留预先约定的第 400 步结果。
+
+- **Measurement / 指标** — Restricting predictions to the two origin labels left the final accuracies unchanged. 只允许模型在两种来源中选择，最终准确率不变。
+- **Design / 设计** — Counting identical inputs gives a 75% ceiling for geometry alone and 87.5% with the linked observation. Simply following the photo already achieves 87.5%. The model did not beat that rule. 按相同输入统计，几何组上限为 75%，正确关联组上限为 87.5%。直接照照片记录来判断就有 87.5%，模型没有超过这个简单规则。
+- **Counterfactual / 反事实** — Keeping the same geometry and swapping only visible versus absent changed the two-class answer in 91.25% of patch–seed pairs. This confirms reliance on the note. 固定几何，只切换旧照可见与未见，91.25% 的局部与种子组合发生改判。这说明模型确实使用了记录。
+- **Failure / 局限** — Hiding the note after training reduced accuracy to 71.25%, below the scan-only baseline. The model did not consistently fall back to the geometry shortcut. We have not established why. 隐藏记录后，准确率降到 71.25%，低于纯几何组。模型没有稳定地退回到依赖形状的策略，原因仍待验证。
+
+## 5. Implication / 对 Provenire 的意义
+
+Prototype a region-level evidence link. Record which patch was reviewed, the source and date, the reviewer, what was visible and any uncertainty. Keep artist intent as a separate, attributed statement. In a real system, “not visible” and “cannot assess” need separate values. No real expert reliability, authenticity, ownership or restoration decision was tested.
+
+可以先验证一项功能：把证据关联到作品的具体三维区域。保存区域、来源、日期、核对人、观察事实和不确定性。艺术家意图单独记录并注明出处。实际系统还要区分“未见”和“无法判断”。本实验没有验证真实专家的可靠性、真伪、权属或修复决策。
+
+Would this hold with real, independently reviewed images, gradual wear, missing records or different error rates? Those remain open. AI assisted with design, implementation and analysis.
+
+换成真实影像、独立审核、逐渐磨损、缺失档案或不同误差率，结果是否成立仍未知。AI 协助了设计、代码和分析。
+
+## Run / 复现
 
 ```sh
 python3 -m unittest -v
@@ -61,4 +72,4 @@ python3 -m provenire.experiment
 python3 -m provenire.summary
 ```
 
-The demo follows one request. In that example even unrelated tags happen to get the final answer right. The full experiment rewrites [all checkpoint data](hotel/metrics.csv). See the [training code](experiment.py), [analysis](summary.py) and [tests](../test_provenire.py). AI assisted with design, implementation, execution and analysis.
+[XYZ generation](geometry.py) · [Training](experiment.py) · [Metrics](relief/metrics.csv) · [Tests](../test_provenire.py). The experiment replaces the CSV. To regenerate both PLYs and their preview run `python3 -m provenire.geometry` and `python3 -m provenire.figure`.
