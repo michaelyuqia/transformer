@@ -1,27 +1,32 @@
-# Task B · Does a second label help a model learn ceramic techniques?
+# Task B · Does additional semantic annotation help a model learn faster?
 
-**The initial advantage disappeared when we exchanged two label IDs.** In this synthetic pilot, the strongest early performance came from spending both examples on the technique itself. These results leave the benefit of real human annotations open.
+**Finding.** In a synthetic ceramics task, related labels helped slightly under one label assignment. Swapping the two label IDs erased that early advantage. Training exclusively on technique prediction gave the best early accuracy.
 
-## Question and prediction
+## 1. Question and hypothesis
 
-Should Provenire ask an annotator for a broader process label alongside a specific technique? The [pre-run plan](https://github.com/michaelyuqia/transformer/blob/11cce6e48f6af28890878557c7fcde53ef4235dd/provenire/PLAN.md) predicted that a related second label would reduce early technique loss. Cues sharing a process might learn similar representations before the finer distinctions become reliable.
+Can a second training question about a broad process help a small Transformer identify a specific technique sooner? Here, faster means better predictions after the same number of updates. We did not measure annotation cost or elapsed time.
 
-## What the model sees
+The [plan recorded before training](https://github.com/michaelyuqia/transformer/blob/11cce6e48f6af28890878557c7fcde53ef4235dd/provenire/PLAN.md) predicted lower early technique loss when the extra labels grouped related techniques together. Both questions update the same cue embeddings. Learning a broad distinction might help the model narrow four possible techniques to two before it learns finer differences. Alternatively, the extra task might divert learning from the main question.
 
-For a training example, two separate prompts can share the same cue.
+## 2. Controlled experiment
+
+For the cue `spiral_ridge`, the model saw two separate training examples.
 
 | Input | Target |
 |---|---|
 | vase spiral_ridge technique? | coiling |
 | vase spiral_ridge family? | building |
 
-At evaluation the model might see **bowl spiral_ridge technique?**. It must answer without the family label. Each descriptor is a single arbitrary token with no pretrained meaning. The model has seen this cue on other forms. The task tests recombination, not recognition of new visual features.
+At evaluation, a new pairing such as `bowl spiral_ridge technique?` had no family hint. All cues were familiar and each uniquely determined a technique. The model treated each cue as one arbitrary token. The mappings were invented.
 
-The 64 synthetic form–cue combinations split into 48 training and 16 evaluation pairs. In the aligned condition, coiling and slab building share one family, incising and stamping the other. In the unrelated condition, each technique's four cues split evenly between the labels. Both rules are deterministic. The tokens have identical overall counts in the datasets. Only the auxiliary answer changes between conditions.
+Four forms and 16 cues gave 48 training and 16 held-out pairs. We changed only the answer to the family question.
 
-We reused the Task A NumPy implementation, with fresh weights, 32 features, three input positions, one head and 28 tokens. Each seed used identical initialization and batch schedule across conditions. Each update used 12 pairs of sequences, cross-entropy on all three next-token positions and SGD at 0.15. We evaluated every 25 steps through 500. The primary metric averages technique-answer loss over steps 25–150 within each seed. Lower is better. Results below average ten seeds.
+- **Aligned.** Coiling and slab building shared one family. Incising and stamping shared the other.
+- **Unrelated.** Within each technique, two cues belonged to each family. Every cue kept a fixed label. Both conditions had balanced family counts.
 
-## Results
+We reused Task A’s NumPy Transformer with fresh weights, one head, 32 features and SGD at 0.15. Ten paired seeds matched initialization and sample order. Each run used 500 updates of 12 pairs of sequences and all next-token targets. The primary metric was held-out technique loss averaged within each seed at steps 25, 50, 75, 100, 125 and 150. Lower loss means more probability assigned to the correct answer.
+
+## 3. Results
 
 | Condition | Early loss | Early accuracy | Step 500 loss | Step 500 accuracy |
 |---|---:|---:|---:|---:|
@@ -29,21 +34,23 @@ We reused the Task A NumPy implementation, with fresh weights, 32 features, thre
 | Unrelated | 1.3776 | 37.2% | 0.0254 | 100% |
 | Aligned, IDs swapped | 1.3630 | 39.2% | 0.0190 | 100% |
 | Unrelated, IDs swapped | 1.3610 | 39.3% | 0.0246 | 100% |
-| Repeat technique only | 0.8792 | 63.5% | 0.0046 | 100% |
+| Technique only | 0.8792 | 63.5% | 0.0046 | 100% |
 
-**Planned comparison.** Aligned minus unrelated early loss averaged −0.0374 nats (paired SD 0.0510). Nine seeds out of ten favored alignment. Seed 3 went the other way (+0.0488). At step 150 that seed's family accuracy was 50% aligned versus 81.25% unrelated. Both reached 100% by step 500. Early progress depended on the run.
+The first two rows were planned. The last three were exploratory. All 50 runs used the same ten seeds. The initial aligned-minus-unrelated difference was −0.0374 nats (paired SD 0.0510). Alignment helped in nine seeds. Seed 3 went the other way (+0.0488).
 
-## What challenged the result
+## 4. What challenged the result?
 
-1. **Check the metric.** Did one group simply learn to answer with any technique word? Restricting the probability distribution to the four techniques preserved the original early gap (−0.0403). The tests also verify that evaluation pairs are withheld, cue tokens are familiar and the technique prompts contain no family answer.
-2. **Check the budget.** In an exploratory comparison we replaced the family question with a duplicate technique question. This improved early loss in all ten seeds. Duplicating a row leaves the averaged gradient unchanged, so this is equivalent to training solely on the 12 technique rows. The same number of positions is processed but the gradient now focuses on one task. It does not measure the cost of collecting new annotations.
-3. **Check the label assignment.** We swapped the two family target IDs in both conditions, preserving exactly which cues belonged together. With fixed initial weights the two output columns start differently. The early difference became +0.0020 (paired SD 0.0411), with just four seeds favoring alignment. The original early advantage was sensitive to this arbitrary assignment. These are paired sensitivity checks, not 20 independent seeds.
+**Measurement.** Renormalizing probabilities over only the four technique answers preserved the early gap (−0.0403). This makes a simple shift toward technique words an unlikely explanation. Both conditions learned their family labels by step 500, but they learned at different rates. At step 150, seed 3 scored 50% on aligned family questions and 81.25% on unrelated ones. Balanced labels did not guarantee equal difficulty.
 
-## Conclusion and next test
+**Design.** We exchanged the two family target IDs in both conditions. Which cues belonged together stayed identical. The new early gap was +0.0020 (paired SD 0.0411). Alignment helped in only four seeds. Different output columns start with different random weights, so the swap can affect early learning. The experiment does not isolate the cause. Averaging both assignments within each seed gave a smaller exploratory gap of −0.0177, favoring alignment in seven seeds.
 
-The hypothesis did not survive the label swap reliably. A small late loss advantage persisted, but every condition answered all 16 evaluation cases correctly by then. A single cue completely determines each answer, so the extra label adds no information needed to solve this task. We have not isolated why the early effect varied.
+**Alternative use of the budget.** Replacing each family question with a duplicate technique question lowered early loss in all ten seeds. Duplicating rows leaves their average gradient unchanged. This comparison therefore tests focusing updates entirely on technique prediction. It cannot distinguish the effects of removing a competing objective and giving the technique objective more weight.
 
-For Provenire, the next useful test is to collect authorized expert descriptions of ambiguous objects, record who labeled them and where experts disagree, then hold out entire objects. Compare a direct technique label alone with the same label plus a process description, controlling for text length and annotation time. Define both label permutations before training. The current experiment uses no human labels, images or private studio data.
+## 5. Conclusion and open questions
+
+The predicted early benefit was sensitive to label assignment. A small late loss advantage remained under both assignments, but every condition answered all 16 questions correctly by step 500. The pilot gives no reason to claim that human annotation generally improves learning.
+
+Would the early difference persist across new cue partitions and independent initializations? Did the model actually group related cues internally? A replication should balance label assignments from the start, vary the cue partitions and inspect the learned representations. This study used synthetic tokens, no expert judgments or images, and tested only unseen combinations of familiar cues.
 
 ## Reproduce from the repository root
 
@@ -53,6 +60,8 @@ python3 -m provenire.experiment
 python3 -m provenire.summary
 ```
 
-The experiment rewrites [planned results](metrics.csv), [technique-only comparison](exploratory.csv) and [label swap](swapped.csv). Family accuracy is undefined for technique-only runs. The summary prints paired differences and sample standard deviations. [Implementation](experiment.py) · [Tests](../test_provenire.py)
+[Implementation](experiment.py) · [Tests](../test_provenire.py) · [Planned runs](metrics.csv) · [Label swap](swapped.csv) · [Technique only](exploratory.csv)
 
-AI assistance was used to design, implement, run and analyze this pilot. The primary hypothesis was recorded before training. Both follow-up comparisons were added after viewing initial results.
+The experiment rewrites the three CSV files. Family accuracy is undefined for technique-only runs. For the exploratory pooled comparison, average the two printed early loss differences for each matching seed before summarizing across seeds.
+
+AI assistance was used for design, implementation, execution and analysis. Both follow-up comparisons were added after seeing the initial results.
