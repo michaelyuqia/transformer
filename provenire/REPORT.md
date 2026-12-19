@@ -53,7 +53,22 @@ When the two signals conflicted, the model followed the photo 45% of the time at
 - **Counterfactual / 反事实** — Keeping the same geometry and swapping only visible versus absent changed the two-class answer in 91.25% of patch–seed pairs. This confirms reliance on the note. 固定几何，只切换旧照可见与未见，91.25% 的局部与种子组合发生改判。这说明模型确实使用了记录。
 - **Failure / 局限** — Hiding the note after training reduced accuracy to 71.25%, below the scan-only baseline. The model did not consistently fall back to the geometry shortcut. We have not established why. 隐藏记录后，准确率降到 71.25%，低于纯几何组。模型没有稳定地退回到依赖形状的策略，原因仍待验证。
 
-## 5. Implication / 对 Provenire 的意义
+## 5. Follow-up on missing records / 缺失记录的追查
+
+After seeing the drop, we [specified a replay test](ORDER_PLAN.md). At step 375 we froze each seed’s scan and linked models. Replaying the original last 25 batches matched all 20 endpoints on hidden loss, hidden accuracy and ordinary accuracy. Seeds 0 and 3 accounted for the entire original accuracy deficit. We then changed only the order of those intact batches, using ten matched permutations per seed and averaging within each seed first.
+
+| Final batch order | Scan accuracy | Linked, record hidden | Hidden accuracy gap | Hidden loss gap (nats) | Linked, record present |
+|---|---:|---:|---:|---:|---:|
+| Original | 75.00% | 71.25% | −3.75 pp | +0.00755 | 86.41% |
+| Reordered mean | 74.56% | 72.56% | −2.00 pp | +0.01023 | 86.41% |
+
+Across the new orders, hidden accuracy varied in 7 of 10 linked seeds, with within-seed ranges of 0 to 25 percentage points. Our prediction of order sensitivity held. The loss gap actually grew slightly. Accuracy counts which token wins, while loss measures the probability given to the correct token. Batch order affects the reported magnitude. The remaining deficit and its mechanism are unresolved. A next check would compare answer probabilities on the same patches before and after each update. These replays reuse the same test set.
+
+原始差距全部来自种子 0 和 3。固定第 375 步的权重，只打乱最后 25 批的顺序，每个种子重复 10 次。隐藏记录后，10 个种子中有 7 个的准确率随顺序变化。平均准确率差距从 3.75 缩小到 2 个百分点，但损失差距反而略微扩大。准确率看谁排第一，损失还看模型给正确答案多少概率。训练顺序会影响结果，剩余差距的原因仍未知。下一步可以逐批跟踪同一块表面上正确答案的概率。
+
+[Replay code](order.py) · [All paired measurements](relief/order.csv). Trial 0 is the original order. Run `python3 -m provenire.order` to regenerate the replay CSV.
+
+## 6. Implication / 对 Provenire 的意义
 
 Prototype a region-level evidence link. Record which patch was reviewed, the source and date, the reviewer, what was visible and any uncertainty. Keep artist intent as a separate, attributed statement. In a real system, “not visible” and “cannot assess” need separate values. No real expert reliability, authenticity, ownership or restoration decision was tested.
 

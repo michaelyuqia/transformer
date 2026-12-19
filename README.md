@@ -1,5 +1,7 @@
 # Transformer from scratch · Provenire 3D
 
+[Technical review practice and live code change / 答辩练习](REVIEW.md)
+
 ## Was this groove intentional? / 这道凹痕是有意留下的吗？
 
 A simulated 3D relief scan shows a groove. A studio reviewer checks the same region in an earlier photo. What does that observation add to the shape alone?
