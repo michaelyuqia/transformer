@@ -1,5 +1,7 @@
 # Transformer from scratch · Provenire 3D
 
+[Why did unrelated labels help? / 无关标注为什么也有用？](provenire/MECHANISM.md)
+
 [Data efficiency · Can 48 annotated examples match 96 ordinary ones? / 标注能省一半数据吗？](provenire/BUDGET.md)
 
 [Follow-up · Do training-only labels help? / 只在训练时提供标注有用吗？](provenire/TRANSFER.md)

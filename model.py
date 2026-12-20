@@ -63,7 +63,8 @@ def forward(p, x, cache=None, trace=False):
     return logits, (k, v), (h, q, k, v, a, r, m, z)
 
 
-def loss_and_grad(p, x, y, backward=False, trace=False):
+def loss_and_grad(p, x, y, backward=False, trace=False, *, weights=None):
+    """Optional per-target weights keep the original denominator, including zeros."""
     D = p["E"].shape[1]
     logits, _, saved = forward(p, x, trace=trace)
     prob = softmax(logits)
@@ -71,7 +72,13 @@ def loss_and_grad(p, x, y, backward=False, trace=False):
     # Stable log-sum-exp avoids log(0) for very unlikely targets.
     shifted = logits - logits.max(axis=-1, keepdims=True)
     target = np.take_along_axis(shifted, y[..., None], axis=-1)
-    loss = (np.log(np.exp(shifted).sum(axis=-1, keepdims=True)) - target).mean()
+    losses = np.log(np.exp(shifted).sum(axis=-1, keepdims=True)) - target
+    if weights is not None:
+        weights = np.asarray(weights)
+        if weights.shape != y.shape:
+            raise ValueError("Expected one weight per target")
+        losses *= weights[..., None]
+    loss = losses.mean()
 
     if trace:
         print("P(target after first ?)", correct[0, 8, 0], "mean loss", loss)
@@ -81,6 +88,8 @@ def loss_and_grad(p, x, y, backward=False, trace=False):
     # Differentiate mean cross-entropy at every position.
     dl = prob.copy()
     np.put_along_axis(dl, y[..., None], correct - 1, axis=-1)
+    if weights is not None:
+        dl *= weights[..., None]
     dl /= y.size
     g = {"U": linear_grad(z, dl)}
     dz = dl @ p["U"].T

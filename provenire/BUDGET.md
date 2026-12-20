@@ -1,5 +1,7 @@
 # Can 48 annotated examples match 96 ordinary examples?
 
+[Why did unrelated labels help? / 无关标注为什么也有用？](MECHANISM.md)
+
 **We could not establish that half the data was enough.** With 48 examples, the shape exercise beat ordinary repetition on held-out loss in all 24 seeds. Most of that average improvement also appeared with an unrelated exercise.
 
 **这次没能证明标注能省下一半数据。** 同样用 48 条样本，形状标注组在 24 次配对实验中的测试损失都更低。但换成无关的分组练习，也能获得大部分改善。
