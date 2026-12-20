@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 408">
+<rect width="960" height="408" fill="#fafafa"/>
+<g font-family="Arial,sans-serif" fill="#192f44" font-size="15">
+<circle cx="230" cy="30" r="5" fill="#00796a"/>
+<text x="242" y="35">Shape label</text>
+<circle cx="415" cy="30" r="5" fill="#b45916"/>
+<text x="427" y="35">Unrelated label</text>
+<circle cx="600" cy="30" r="5" fill="#304cb2"/>
+<text x="612" y="35">Repeat origin</text>
+<text x="62" y="77" font-weight="bold">All vocabulary tokens</text>
+<path d="M62 337.0h385" stroke="#d5dbe2"/>
+<text x="53" y="342.0" text-anchor="end">0.60</text>
+<path d="M62 277.0h385" stroke="#d5dbe2"/>
+<text x="53" y="282.0" text-anchor="end">0.70</text>
+<path d="M62 216.99999999999997h385" stroke="#d5dbe2"/>
+<text x="53" y="221.99999999999997" text-anchor="end">0.80</text>
+<path d="M62 156.99999999999997h385" stroke="#d5dbe2"/>
+<text x="53" y="161.99999999999997" text-anchor="end">0.90</text>
+<path d="M62 97.0h385" stroke="#d5dbe2"/>
+<text x="53" y="102.0" text-anchor="end">1.00</text>
+<text x="62.0" y="360" text-anchor="middle">25</text>
+<text x="167.0" y="360" text-anchor="middle">100</text>
+<text x="237.0" y="360" text-anchor="middle">150</text>
+<text x="307.0" y="360" text-anchor="middle">200</text>
+<text x="377.0" y="360" text-anchor="middle">250</text>
+<text x="447.0" y="360" text-anchor="middle">300</text>
+<polyline points="62.0,121.70 97.0,227.45 132.0,259.41 167.0,269.46 202.0,274.43 237.0,290.37 272.0,290.06 307.0,301.14 342.0,306.91 377.0,311.63 412.0,321.47 447.0,325.98" stroke="#00796a" fill="none" stroke-width="3"/>
+<polyline points="62.0,122.85 97.0,227.22 132.0,258.68 167.0,265.89 202.0,267.24 237.0,277.03 272.0,270.35 307.0,281.49 342.0,289.28 377.0,293.26 412.0,303.35 447.0,307.52" stroke="#b45916" fill="none" stroke-width="3"/>
+<polyline points="62.0,239.71 97.0,240.77 132.0,262.21 167.0,267.29 202.0,270.81 237.0,283.83 272.0,275.49 307.0,282.07 342.0,293.95 377.0,294.19 412.0,315.86 447.0,322.70" stroke="#304cb2" fill="none" stroke-width="3"/>
+<text x="537" y="77" font-weight="bold">Only the two origin answers</text>
+<path d="M537 337.0h385" stroke="#d5dbe2"/>
+<text x="528" y="342.0" text-anchor="end">0.60</text>
+<path d="M537 276.99999999999994h385" stroke="#d5dbe2"/>
+<text x="528" y="281.99999999999994" text-anchor="end">0.64</text>
+<path d="M537 217.0000000000001h385" stroke="#d5dbe2"/>
+<text x="528" y="222.0000000000001" text-anchor="end">0.68</text>
+<path d="M537 157.00000000000006h385" stroke="#d5dbe2"/>
+<text x="528" y="162.00000000000006" text-anchor="end">0.72</text>
+<path d="M537 97.0h385" stroke="#d5dbe2"/>
+<text x="528" y="102.0" text-anchor="end">0.76</text>
+<text x="537.0" y="360" text-anchor="middle">25</text>
+<text x="642.0" y="360" text-anchor="middle">100</text>
+<text x="712.0" y="360" text-anchor="middle">150</text>
+<text x="782.0" y="360" text-anchor="middle">200</text>
+<text x="852.0" y="360" text-anchor="middle">250</text>
+<text x="922.0" y="360" text-anchor="middle">300</text>
+<polyline points="537.0,174.28 572.0,170.65 607.0,193.82 642.0,201.40 677.0,205.67 712.0,240.83 747.0,237.76 782.0,263.45 817.0,276.14 852.0,286.70 887.0,310.30 922.0,320.54" stroke="#00796a" fill="none" stroke-width="3"/>
+<polyline points="537.0,174.77 572.0,170.22 607.0,191.58 642.0,191.75 677.0,186.73 712.0,207.00 747.0,187.96 782.0,213.74 817.0,232.77 852.0,242.22 887.0,266.83 922.0,276.63" stroke="#b45916" fill="none" stroke-width="3"/>
+<polyline points="537.0,141.24 572.0,119.49 607.0,166.61 642.0,177.19 677.0,184.40 712.0,215.49 747.0,194.18 782.0,210.17 817.0,239.35 852.0,239.42 887.0,293.33 922.0,310.48" stroke="#304cb2" fill="none" stroke-width="3"/>
+<text x="480" y="392" text-anchor="middle">Training updates · Mean loss in nats · Lower is better · Different vertical scales</text></g></svg>

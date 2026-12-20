@@ -1,6 +1,8 @@
 # Provenire · What can a studio tell us that a scan cannot?
 # 3D 扫描之外，工作室能补充什么信息？
 
+[Follow-up · Do training-only labels help? / 只在训练时提供标注有用吗？](TRANSFER.md)
+
 A groove appears on a ceramic relief. An XYZ scan records its shape. A studio archivist can check the same location in an earlier photograph. Only the artist or other reliable documentation could explain why the groove was left there. These are separate claims.
 
 陶瓷浮雕上有一道凹痕。点云记录它的形状。工作室档案员能核对早期照片的对应位置。至于为什么留下这道痕迹，还需要艺术家说明或其他可靠记录。三类信息应分开保存。

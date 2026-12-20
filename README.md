@@ -1,5 +1,7 @@
 # Transformer from scratch · Provenire 3D
 
+[Follow-up · Do training-only labels help? / 只在训练时提供标注有用吗？](provenire/TRANSFER.md)
+
 [Technical review practice and live code change / 答辩练习](REVIEW.md)
 
 ## Was this groove intentional? / 这道凹痕是有意留下的吗？
