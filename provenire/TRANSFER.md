@@ -1,5 +1,7 @@
 # Does a training-only label help when the record is missing?
 
+[Data efficiency · Can 48 annotated examples match 96 ordinary ones? / 标注能省一半数据吗？](BUDGET.md)
+
 **A useful label beat an unrelated label. Repeating the main question gave lower early loss than either labeling strategy.** All predictions used scan features alone.
 
 **有用的标注胜过无关的标注。但在训练初期，把相同预算用来重复练习主问题，平均损失更低。** 测试时三组都只能看扫描特征。

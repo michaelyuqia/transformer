@@ -1,5 +1,7 @@
 # Transformer from scratch · Provenire 3D
 
+[Data efficiency · Can 48 annotated examples match 96 ordinary ones? / 标注能省一半数据吗？](provenire/BUDGET.md)
+
 [Follow-up · Do training-only labels help? / 只在训练时提供标注有用吗？](provenire/TRANSFER.md)
 
 [Technical review practice and live code change / 答辩练习](REVIEW.md)
